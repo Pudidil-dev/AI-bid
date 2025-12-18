@@ -1,0 +1,64 @@
+/* Main Window */
+QMainWindow {
+    background-color: #1e1e1e;
+    color: #e0e0e0;
+}
+
+/* Table View */
+QTableView {
+    background-color: #252526;
+    gridline-color: #3e3e42;
+    color: #e0e0e0;
+    selection-background-color: #094771;
+    selection-color: #ffffff;
+    border: 1px solid #3e3e42;
+}
+
+QHeaderView::section {
+    background-color: #333337;
+    color: #e0e0e0;
+    padding: 4px;
+    border: 1px solid #3e3e42;
+}
+
+/* Labels */
+QLabel {
+    color: #cccccc;
+    font-size: 13px;
+}
+
+QLabel#HeaderLabel {
+    font-size: 16px;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+/* Panels */
+QFrame#Panel {
+    background-color: #252526;
+    border: 1px solid #3e3e42;
+    border-radius: 4px;
+}
+
+/* Signals */
+QLabel#BuySignal {
+    color: #4caf50;
+    font-weight: bold;
+}
+
+/* Buttons */
+QPushButton {
+    background-color: #0e639c;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 2px;
+}
+
+QPushButton:hover {
+    background-color: #1177bb;
+}
+
+QPushButton:pressed {
+    background-color: #094771;
+}
