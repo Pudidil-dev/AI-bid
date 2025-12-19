@@ -94,7 +94,142 @@ class FeatureEngine:
         # 10. RVOL (relative volume)
         features['rvol'] = self._calc_rvol(recent_trades)
         
+        # 11-14. MARKET SESSION FEATURES
+        session_features = self._calc_market_session()
+        features.update(session_features)
+        
+        # 15-20. BIG PLAYER DETECTION FEATURES
+        player_features = self._calc_player_detection()
+        features.update(player_features)
+        
         return features
+    
+    def _calc_player_detection(self):
+        """
+        Detect Big Player vs Retail activity + Position in depth.
+        
+        Logic:
+        - Big Player: Low freq + High lot (few orders but large size)
+        - Retail: High freq + Low lot (many orders but small size)
+        - Position: Big player at bottom levels = manipulation signal
+        
+        Uses dynamic levels based on available data.
+        """
+        bids = self.orderbook.get('bids', [])
+        offers = self.orderbook.get('offers', [])
+        
+        n_bids = len(bids)
+        n_offers = len(offers)
+        
+        # ===== BASIC BIG PLAYER DETECTION =====
+        # Use top 20% of levels (minimum 3, maximum 10)
+        top_n_bid = max(3, min(10, n_bids // 5)) if n_bids > 0 else 0
+        top_n_offer = max(3, min(10, n_offers // 5)) if n_offers > 0 else 0
+        
+        bid_lot_total = sum(float(b.get('volume', 0)) / 100 for b in bids[:top_n_bid]) if bids else 0
+        bid_freq_total = sum(int(b.get('que_num', 0)) for b in bids[:top_n_bid]) if bids else 0
+        
+        offer_lot_total = sum(float(o.get('volume', 0)) / 100 for o in offers[:top_n_offer]) if offers else 0
+        offer_freq_total = sum(int(o.get('que_num', 0)) for o in offers[:top_n_offer]) if offers else 0
+        
+        # Average order size (lot per order)
+        bid_avg = bid_lot_total / bid_freq_total if bid_freq_total > 0 else 0
+        offer_avg = offer_lot_total / offer_freq_total if offer_freq_total > 0 else 0
+        
+        # ===== NORMALIZED BIG PLAYER SCORE =====
+        # Compare level 1 order size vs average of all levels
+        bid1_lot = float(bids[0].get('volume', 0)) / 100 if bids else 0
+        bid1_freq = int(bids[0].get('que_num', 0)) if bids else 0
+        bid1_avg = bid1_lot / bid1_freq if bid1_freq > 0 else 0
+        
+        offer1_lot = float(offers[0].get('volume', 0)) / 100 if offers else 0
+        offer1_freq = int(offers[0].get('que_num', 0)) if offers else 0
+        offer1_avg = offer1_lot / offer1_freq if offer1_freq > 0 else 0
+        
+        big_player_bid = min(bid1_avg / bid_avg, 5.0) if bid_avg > 0 else 1.0
+        big_player_offer = min(offer1_avg / offer_avg, 5.0) if offer_avg > 0 else 1.0
+        
+        # Net Big Player: +1 = big buyer, -1 = big seller
+        total_player = big_player_bid + big_player_offer
+        net_big_player = (big_player_bid - big_player_offer) / total_player if total_player > 0 else 0
+        
+        # Order concentration
+        if bids and bid_lot_total > 0:
+            max_bid = max(float(b.get('volume', 0)) / 100 for b in bids[:top_n_bid])
+            bid_conc = max_bid / bid_lot_total
+        else:
+            bid_conc = 0
+            
+        if offers and offer_lot_total > 0:
+            max_offer = max(float(o.get('volume', 0)) / 100 for o in offers[:top_n_offer])
+            offer_conc = max_offer / offer_lot_total
+        else:
+            offer_conc = 0
+        
+        order_concentration = (bid_conc + offer_conc) / 2
+        
+        # ===== POSITION DETECTION (Dynamic) =====
+        # Split into top 30% vs bottom 30% of available levels
+        top_n = max(1, n_bids // 3) if n_bids > 0 else 0
+        bottom_start = n_bids - top_n if n_bids > 0 else 0
+        
+        # Bid position
+        top_bid = sum(float(b.get('volume', 0)) / 100 for b in bids[:top_n]) if n_bids >= 2 else 0
+        bottom_bid = sum(float(b.get('volume', 0)) / 100 for b in bids[bottom_start:]) if n_bids >= 2 else 0
+        total_bid = top_bid + bottom_bid
+        bid_position_score = (top_bid - bottom_bid) / total_bid if total_bid > 0 else 0
+        
+        # Offer position
+        top_n_o = max(1, n_offers // 3) if n_offers > 0 else 0
+        bottom_start_o = n_offers - top_n_o if n_offers > 0 else 0
+        
+        top_offer = sum(float(o.get('volume', 0)) / 100 for o in offers[:top_n_o]) if n_offers >= 2 else 0
+        bottom_offer = sum(float(o.get('volume', 0)) / 100 for o in offers[bottom_start_o:]) if n_offers >= 2 else 0
+        total_offer = top_offer + bottom_offer
+        offer_position_score = (top_offer - bottom_offer) / total_offer if total_offer > 0 else 0
+        
+        return {
+            'big_player_bid': big_player_bid,
+            'big_player_offer': big_player_offer,
+            'net_big_player': net_big_player,
+            'order_concentration': order_concentration,
+            'bid_position_score': bid_position_score,
+            'offer_position_score': offer_position_score,
+            'n_orderbook_levels': max(n_bids, n_offers)  # Track dynamic level count
+        }
+    
+    def _calc_market_session(self):
+        """
+        Calculate market session features.
+        IDX Market Hours: 09:00 - 16:00 WIB
+        Sessions:
+        - Morning: 09:00 - 11:30 (High volatility, institutional activity)
+        - Midday: 11:30 - 14:00 (Low volatility, lunch break)
+        - Closing: 14:00 - 16:00 (High volatility, closing auctions)
+        """
+        from datetime import datetime
+        now = datetime.now()
+        hour = now.hour
+        minute = now.minute
+        current_minutes = hour * 60 + minute
+        
+        # Market open at 09:00 = 540 minutes
+        market_open = 9 * 60  # 540
+        minutes_since_open = max(0, current_minutes - market_open)
+        
+        # Session flags (one-hot encoded)
+        is_morning = 1.0 if (9 <= hour < 11) or (hour == 11 and minute < 30) else 0.0
+        is_midday = 1.0 if (hour == 11 and minute >= 30) or (12 <= hour < 14) else 0.0
+        is_closing = 1.0 if 14 <= hour < 16 else 0.0
+        is_premarket = 1.0 if hour < 9 else 0.0
+        is_aftermarket = 1.0 if hour >= 16 else 0.0
+        
+        return {
+            'is_morning': is_morning,
+            'is_midday': is_midday,
+            'is_closing': is_closing,
+            'minutes_since_open': minutes_since_open / 60.0,  # Normalize to hours
+        }
     
     def _calc_bid_offer_ratio(self):
         """Total bid volume / Total offer volume."""
@@ -211,6 +346,7 @@ class FeatureEngine:
 def get_feature_names():
     """Return list of feature names for dataset columns."""
     return [
+        # Behavioral features (10)
         'bid_offer_ratio',
         'delta_volume', 
         'absorption_rate',
@@ -220,5 +356,18 @@ def get_feature_names():
         'vwap_distance',
         'vwap_slope',
         'price_acceptance',
-        'rvol'
+        'rvol',
+        # Market session features (4)
+        'is_morning',
+        'is_midday',
+        'is_closing',
+        'minutes_since_open',
+        # Big Player Detection features (6)
+        'big_player_bid',       # >1 = institusi di bid
+        'big_player_offer',     # >1 = institusi di offer
+        'net_big_player',       # +1 = big buyer, -1 = big seller
+        'order_concentration',  # 0-1, tinggi = terkonsentrasi
+        'bid_position_score',   # +1 = support atas, -1 = akumulasi bawah
+        'offer_position_score', # +1 = resistance atas, -1 = kejar bawah
+        'n_orderbook_levels',   # Dynamic level count from API
     ]

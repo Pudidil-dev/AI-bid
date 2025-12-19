@@ -28,96 +28,13 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_PATH = os.path.join(SCRIPT_DIR, "data", "bidoffer_dataset.parquet")
 N_LEVELS = 10
 
-# Modern Dark Theme QSS
-MODERN_STYLE = """
-QMainWindow {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
-                                stop:0 #0f0f1a, stop:1 #1a1a2e);
-}
-
-QWidget {
-    background-color: transparent;
-    color: #e0e0e0;
-    font-family: 'Segoe UI', 'Arial', sans-serif;
-}
-
-QGroupBox {
-    background: rgba(30, 30, 50, 0.8);
-    border: 1px solid rgba(100, 100, 150, 0.3);
-    border-radius: 12px;
-    margin-top: 20px;
-    padding-top: 15px;
-    font-weight: bold;
-    font-size: 14px;
-}
-
-QGroupBox::title {
-    subcontrol-origin: margin;
-    left: 15px;
-    padding: 0 10px;
-    color: #00d4ff;
-}
-
-QTableWidget {
-    background: rgba(20, 20, 35, 0.9);
-    border: 1px solid rgba(80, 80, 120, 0.4);
-    border-radius: 8px;
-    gridline-color: rgba(60, 60, 80, 0.5);
-    selection-background-color: rgba(0, 212, 255, 0.3);
-}
-
-QTableWidget::item {
-    padding: 6px;
-}
-
-QHeaderView::section {
-    background: rgba(40, 40, 60, 0.9);
-    color: #00d4ff;
-    padding: 8px;
-    border: none;
-    border-bottom: 2px solid #00d4ff;
-    font-weight: bold;
-}
-
-QProgressBar {
-    background: rgba(40, 40, 60, 0.8);
-    border: none;
-    border-radius: 4px;
-    height: 8px;
-}
-
-QProgressBar::chunk {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                                stop:0 #00d4ff, stop:1 #00ff88);
-    border-radius: 4px;
-}
-
-QListWidget {
-    background: rgba(20, 20, 35, 0.9);
-    border: 1px solid rgba(80, 80, 120, 0.4);
-    border-radius: 8px;
-}
-
-QListWidget::item {
-    padding: 8px;
-    border-bottom: 1px solid rgba(60, 60, 80, 0.3);
-}
-
-QListWidget::item:hover {
-    background: rgba(0, 212, 255, 0.1);
-}
-
-QLabel#PriceLabel {
-    font-size: 32px;
-    font-weight: bold;
-    padding: 15px;
-}
-
-QLabel#StatusLabel {
-    color: #888;
-    font-size: 12px;
-}
-"""
+def load_stylesheet():
+    """Load QSS stylesheet from file."""
+    qss_path = os.path.join(SCRIPT_DIR, "styles", "mirroring.qss")
+    if os.path.exists(qss_path):
+        with open(qss_path, 'r', encoding='utf-8') as f:
+            return f.read()
+    return ""
 
 class OrderbookTable(QTableWidget):
     def __init__(self):
@@ -249,7 +166,7 @@ class MirroringDashboard(QMainWindow):
         self._load_model()
         
         self._build_ui()
-        self.setStyleSheet(MODERN_STYLE)
+        self.setStyleSheet(load_stylesheet())
         
         self.fetcher.start(self.on_orderbook_update)
         

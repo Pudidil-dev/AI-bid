@@ -31,43 +31,13 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_PATH = os.path.join(SCRIPT_DIR, "data", "bidoffer_dataset.parquet")
 MODEL_PATH = os.path.join(SCRIPT_DIR, "models", "bidoffer_model.pkl")
 
-# Modern Dark Theme
-STYLE = """
-QMainWindow {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, 
-                                stop:0 #0f0f1a, stop:1 #1a1a2e);
-}
-QWidget { background: transparent; color: #e0e0e0; font-family: 'Segoe UI'; }
-QGroupBox {
-    background: rgba(30, 30, 50, 0.8);
-    border: 1px solid rgba(100, 100, 150, 0.3);
-    border-radius: 12px;
-    margin-top: 20px;
-    padding-top: 15px;
-    font-weight: bold;
-}
-QGroupBox::title { subcontrol-origin: margin; left: 15px; padding: 0 10px; color: #00d4ff; }
-QPushButton {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00d4ff, stop:1 #00ff88);
-    color: #000;
-    border: none;
-    border-radius: 8px;
-    padding: 12px 24px;
-    font-weight: bold;
-    font-size: 14px;
-}
-QPushButton:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00ff88, stop:1 #00d4ff); }
-QPushButton:disabled { background: #555; color: #888; }
-QTableWidget {
-    background: rgba(20, 20, 35, 0.9);
-    border: 1px solid rgba(80, 80, 120, 0.4);
-    border-radius: 8px;
-}
-QHeaderView::section { background: rgba(40, 40, 60, 0.9); color: #00d4ff; padding: 8px; border: none; }
-QTextEdit { background: rgba(20, 20, 35, 0.9); border: 1px solid rgba(80, 80, 120, 0.4); border-radius: 8px; }
-QProgressBar { background: rgba(40, 40, 60, 0.8); border: none; border-radius: 6px; height: 20px; }
-QProgressBar::chunk { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #00d4ff, stop:1 #00ff88); border-radius: 6px; }
-"""
+def load_stylesheet():
+    """Load QSS stylesheet from file."""
+    qss_path = os.path.join(SCRIPT_DIR, "styles", "training.qss")
+    if os.path.exists(qss_path):
+        with open(qss_path, 'r', encoding='utf-8') as f:
+            return f.read()
+    return ""
 
 
 class FeatureImportanceWidget(QWidget):
@@ -245,7 +215,7 @@ class TrainingStudio(QMainWindow):
         super().__init__()
         self.setWindowTitle("Antigravity - AI Training Studio")
         self.resize(1200, 800)
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(load_stylesheet())
         
         self.df = None
         self.model = None
